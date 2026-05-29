@@ -32,3 +32,8 @@ Checklist mirrored from CLAUDE.md. Tick each box as the item is done and committ
   effects so its 800 ms white flash animates while everything else is frozen.
 - Window relies on Raylib's default (non-resizable, windowed); no extra flags needed to
   satisfy R1.1.
+- Camera shake: one offset (dx,dy) is sampled per frame in [-A,A] and the midground draws
+  it scaled by A/3, so the two layers shake in the same direction at different magnitudes.
+  R4.1's "sampled independently" is read as dx and dy being independent of each other; the
+  per-layer scaling matches "midground uses A/3, foreground uses A". The offset is stored
+  in state and only re-sampled when the sim ticks, so it freezes when paused or on defeat.

@@ -8,10 +8,6 @@ let private darkRed = Color(120uy, 20uy, 20uy, 255uy)
 let private darkGrey = Color(50uy, 50uy, 50uy, 255uy)
 let private darkCyan = Color(0uy, 128uy, 128uy, 255uy)
 
-// Visual-only randomness for camera shake, kept separate from the gameplay RNG
-// so that shake sampling does not perturb attack selection.
-let private shakeRng = System.Random()
-
 let centeredText (text: string) y size (color: Color) =
     let w = Raylib.MeasureText(text, size)
     Raylib.DrawText(text, (Config.windowWidth - w) / 2, y, size, color)
@@ -51,10 +47,9 @@ let private drawTitan (yOff: float32) =
     Raylib.DrawRectangle(1065, int (y 440), 55, 200, Color.Black)
 
 let drawForeground (e: Effects) (titanYOffset: float32) =
-    let dx, dy = Effects.shakeOffset shakeRng e 1.0f
     let scale = Effects.counterScale e
     let cam =
-        Camera2D(Vector2(float32 (640 + dx), float32 (360 + dy)), Vector2(640f, 360f), 0f, scale)
+        Camera2D(Vector2(640f + e.ShakeFx, 360f + e.ShakeFy), Vector2(640f, 360f), 0f, scale)
     Raylib.BeginMode2D(cam)
     drawMech ()
     drawTitan titanYOffset
@@ -79,9 +74,11 @@ let drawTelegraph lane =
 
 let drawScene (s: GameState) =
     drawSky ()
-    let mdx, mdy = Effects.shakeOffset shakeRng s.Effects Config.midgroundShakeFactor
+    let e = s.Effects
+    let mdx = int (round (e.ShakeFx * Config.midgroundShakeFactor))
+    let mdy = int (round (e.ShakeFy * Config.midgroundShakeFactor))
     drawCity mdx mdy
-    drawForeground s.Effects 0.0f
+    drawForeground e 0.0f
     match s.Attack with
     | Some a -> drawTelegraph (Attacks.displayedLane a)
     | None -> ()

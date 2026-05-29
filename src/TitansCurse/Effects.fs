@@ -16,30 +16,29 @@ let triggerCounterZoom (e: Effects) =
 
 let hitstopActive (e: Effects) = e.Hitstop > 0.0f
 
+let private sample (rng: System.Random) amp =
+    (float32 (rng.NextDouble()) * 2.0f - 1.0f) * amp
+
 // Cinematic timers advance in real wall-clock time, including during hitstop.
 // Only the gameplay simulation freezes under hitstop, and that is handled by the
-// caller. dt is in milliseconds.
-let tick (e: Effects) dt =
+// caller. The shake offset is re-sampled here too, so it stops moving on the
+// frames where the caller does not tick (pause, defeat). dt is in milliseconds.
+let tick (rng: System.Random) (e: Effects) dt =
     let shakeTime = max 0.0f (e.ShakeTime - dt)
+    let active = shakeTime > 0.0f
     let flashTime = max 0.0f (e.FlashTime - dt)
     let flashAlpha =
         if e.FlashDur <= 0.0f then 0.0f
         else e.FlashInit * (flashTime / e.FlashDur)
     { e with
         ShakeTime = shakeTime
-        ShakeAmp = (if shakeTime <= 0.0f then 0.0f else e.ShakeAmp)
+        ShakeAmp = (if active then e.ShakeAmp else 0.0f)
+        ShakeFx = (if active then sample rng e.ShakeAmp else 0.0f)
+        ShakeFy = (if active then sample rng e.ShakeAmp else 0.0f)
         FlashTime = flashTime
         FlashAlpha = flashAlpha
         CounterTime = max 0.0f (e.CounterTime - dt)
         Hitstop = max 0.0f (e.Hitstop - dt) }
-
-let shakeOffset (rng: System.Random) (e: Effects) factor =
-    if e.ShakeTime <= 0.0f then 0, 0
-    else
-        let a = e.ShakeAmp * factor
-        let dx = (float32 (rng.NextDouble()) * 2.0f - 1.0f) * a
-        let dy = (float32 (rng.NextDouble()) * 2.0f - 1.0f) * a
-        int (round dx), int (round dy)
 
 let counterScale (e: Effects) =
     if e.CounterTime <= 0.0f then 1.0f

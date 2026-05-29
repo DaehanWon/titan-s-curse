@@ -6,6 +6,9 @@ open State
 // Raylib's IsKeyPressed returns CBool; F# won't implicitly use it as an if-condition.
 let keyHit (k: KeyboardKey) : bool = Raylib.IsKeyPressed k
 
+// Separate from the gameplay RNG so camera-shake sampling never shifts attack picks.
+let private shakeRng = System.Random()
+
 let private phaseFor hp =
     if hp <= Config.phase3Threshold then 3
     elif hp <= Config.phase2Threshold then 2
@@ -69,7 +72,7 @@ let private startTransition newPhase (s: GameState) =
 let private updatePlaying dt (s0: GameState) =
     let wasHitstop = Effects.hitstopActive s0.Effects
     let simDt = if wasHitstop then 0.0f else dt
-    let eff = Effects.tick s0.Effects dt
+    let eff = Effects.tick shakeRng s0.Effects dt
     let hitstopJustEnded = wasHitstop && not (Effects.hitstopActive eff)
     let s1 = { s0 with Effects = eff }
 
@@ -185,7 +188,7 @@ let main _ =
             if keyHit KeyboardKey.P then s <- { s with Mode = Playing }
         | Victory ->
             if keyHit KeyboardKey.R then s <- initialState rng
-            else s <- { s with Effects = Effects.tick s.Effects dt }
+            else s <- { s with Effects = Effects.tick shakeRng s.Effects dt }
         | Defeat ->
             if keyHit KeyboardKey.R then s <- initialState rng
 
