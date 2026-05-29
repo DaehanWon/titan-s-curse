@@ -3,6 +3,158 @@ module Program
 open Raylib_cs
 open State
 
+// Raylib's IsKeyPressed returns CBool; F# won't implicitly use it as an if-condition.
+let keyHit (k: KeyboardKey) : bool = Raylib.IsKeyPressed k
+
+let private phaseFor hp =
+    if hp <= Config.phase3Threshold then 3
+    elif hp <= Config.phase2Threshold then 2
+    else 1
+
+let private resolveStep (a: ActiveAttack) (s: GameState) =
+    if Attacks.isLastStep a then
+        { s with Attack = None; PendingAttack = None; Cooldown = Phases.cooldownFor s.Phase }
+    else
+        let next = { a with StepIndex = a.StepIndex + 1; Elapsed = 0.0f }
+        { s with Attack = None; PendingAttack = Some next }
+
+let private parrySuccess (a: ActiveAttack) (s: GameState) =
+    let withFlash = Effects.triggerFlash s.Effects Config.parryFlashAlpha Config.parryFlashDuration
+    let eff = Effects.triggerHitstop withFlash Config.parryHitstop
+    { s with
+        Resonance = min Config.resonanceMax (s.Resonance + 1)
+        MessageText = "PARRY!"
+        MessageTime = Config.parryMessageDuration
+        Effects = eff }
+    |> resolveStep a
+
+let private registerMiss (a: ActiveAttack) (s: GameState) =
+    let blocks = s.CityBlocks - 1
+    let resolved =
+        { s with
+            CityBlocks = blocks
+            MessageText = "HIT!"
+            MessageTime = Config.missMessageDuration
+            Effects = Effects.triggerShake s.Effects Config.missShakeAmplitude Config.missShakeDuration }
+        |> resolveStep a
+    if blocks <= 0 then { resolved with Mode = Defeat } else resolved
+
+let private triggerCounter (s: GameState) =
+    let e1 = Effects.triggerFlash s.Effects Config.counterFlashAlpha Config.counterFlashDuration
+    let e2 = Effects.triggerCounterZoom e1
+    let e3 = Effects.triggerHitstop e2 Config.counterHitstop
+    { s with
+        Hp = s.Hp - Config.counterDamage
+        Resonance = 0
+        AfterCounter = true
+        Effects = e3 }
+
+let private enterVictory (s: GameState) =
+    { s with
+        Mode = Victory
+        Effects = Effects.triggerFlash s.Effects Config.victoryFlashAlpha Config.victoryFlashDuration }
+
+let private startTransition newPhase (s: GameState) =
+    let msg =
+        if newPhase = 2 then "PHASE 2 -- THE TITAN AWAKENS"
+        else "PHASE 3 -- FINAL STAND"
+    let shaken = Effects.triggerShake s.Effects Config.phaseTransitionShakeAmplitude Config.phaseTransitionMessageDuration
+    let eff = Effects.triggerHitstop shaken Config.phaseTransitionHitstop
+    { s with
+        Phase = newPhase
+        MessageText = msg
+        MessageTime = Config.phaseTransitionMessageDuration
+        Effects = eff }
+
+let private updatePlaying dt (s0: GameState) =
+    let wasHitstop = Effects.hitstopActive s0.Effects
+    let simDt = if wasHitstop then 0.0f else dt
+    let eff = Effects.tick s0.Effects dt
+    let hitstopJustEnded = wasHitstop && not (Effects.hitstopActive eff)
+    let s1 = { s0 with Effects = eff }
+
+    let s2 =
+        if simDt > 0.0f && s1.MessageTime > 0.0f then
+            let mt = s1.MessageTime - simDt
+            { s1 with MessageTime = max 0.0f mt; MessageText = (if mt <= 0.0f then "" else s1.MessageText) }
+        else s1
+
+    let s3 =
+        if hitstopJustEnded && s2.AfterCounter then
+            let s = { s2 with AfterCounter = false }
+            if s.Hp <= 0 then enterVictory s
+            else
+                let np = phaseFor s.Hp
+                if np > s.Phase then startTransition np s else s
+        else s2
+
+    if simDt <= 0.0f || s3.Mode <> Playing then s3
+    else
+        let pressedLane =
+            if keyHit KeyboardKey.J then Some High
+            elif keyHit KeyboardKey.K then Some Mid
+            elif keyHit KeyboardKey.L then Some Low
+            else None
+
+        let afterAttack =
+            match s3.Attack with
+            | Some a0 ->
+                let a = { a0 with Elapsed = a0.Elapsed + simDt }
+                let w = Attacks.stepWindup a
+                let inWindow =
+                    a.Elapsed >= w - Config.parryWindowBefore && a.Elapsed <= w + Config.parryWindowAfter
+                match pressedLane with
+                | Some lane ->
+                    if inWindow && lane = Attacks.parryLane a then parrySuccess a s3
+                    else registerMiss a s3
+                | None ->
+                    if a.Elapsed > w + Config.parryWindowAfter then registerMiss a s3
+                    else { s3 with Attack = Some a }
+            | None ->
+                match s3.PendingAttack with
+                | Some p -> { s3 with Attack = Some p; PendingAttack = None }
+                | None ->
+                    if s3.Cooldown > 0.0f then
+                        let c = s3.Cooldown - simDt
+                        if c <= 0.0f then
+                            let id = Phases.pickAttack s3.Rng s3.Phase
+                            { s3 with Attack = Some(Attacks.make s3.Rng id); Cooldown = -1.0f }
+                        else { s3 with Cooldown = c }
+                    else s3
+
+        if keyHit KeyboardKey.Space && afterAttack.Mode = Playing && afterAttack.Resonance = Config.resonanceMax then
+            triggerCounter afterAttack
+        else afterAttack
+
+let private draw (s: GameState) =
+    Raylib.BeginDrawing()
+    Raylib.ClearBackground(Color.Black)
+    match s.Mode with
+    | Intro -> Intro.draw s
+    | Playing ->
+        Render.drawScene s
+        Render.drawHud s
+        Render.drawFlash s.Effects.FlashAlpha
+    | Paused ->
+        Render.drawScene s
+        Render.drawHud s
+        Render.drawFlash s.Effects.FlashAlpha
+        Render.drawDim Config.pauseOverlayAlpha
+        Render.centeredText "PAUSED -- Press P to Resume" 336 48 Color.White
+    | Victory ->
+        Render.drawScene s
+        Render.drawHud s
+        Render.drawFlash s.Effects.FlashAlpha
+        Render.centeredText "VICTORY" 300 96 Color.White
+        Render.centeredText "Press R to Retry, Q to Quit" 420 28 Color.White
+    | Defeat ->
+        Render.drawScene s
+        Render.drawHud s
+        Render.drawDim Config.defeatOverlayAlpha
+        Render.centeredText "DEFEAT" 300 96 Color.Red
+        Render.centeredText "Press R to Retry, Q to Quit" 420 28 Color.White
+    Raylib.EndDrawing()
+
 [<EntryPoint>]
 let main _ =
     Raylib.InitWindow(Config.windowWidth, Config.windowHeight, "Titan's Curse")
@@ -14,7 +166,7 @@ let main _ =
 
     while not quit && not (Raylib.WindowShouldClose()) do
         let dt = Raylib.GetFrameTime() * 1000.0f
-        if Raylib.IsKeyPressed(KeyboardKey.Q) then quit <- true
+        if keyHit KeyboardKey.Q then quit <- true
 
         match s.Mode with
         | Intro ->
@@ -23,17 +175,16 @@ let main _ =
                 s <- { s with Mode = Playing; IntroTime = Config.introDuration; Cooldown = Config.firstAttackDelay }
             else
                 s <- { s with IntroTime = t }
-        | _ -> ()
+        | Playing ->
+            if keyHit KeyboardKey.P then s <- { s with Mode = Paused }
+            else s <- updatePlaying dt s
+        | Paused ->
+            if keyHit KeyboardKey.P then s <- { s with Mode = Playing }
+        | Victory | Defeat ->
+            if keyHit KeyboardKey.R then s <- initialState rng
+            else s <- { s with Effects = Effects.tick s.Effects dt }
 
-        Raylib.BeginDrawing()
-        Raylib.ClearBackground(Color.Black)
-        match s.Mode with
-        | Intro -> Intro.draw s
-        | _ ->
-            Render.drawScene s
-            Render.drawHud s
-            Render.drawFlash s.Effects.FlashAlpha
-        Raylib.EndDrawing()
+        draw s
 
     Raylib.CloseWindow()
     0

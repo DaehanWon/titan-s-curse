@@ -56,12 +56,17 @@ type GameState =
       CityBlocks: int
       Phase: int
       Attack: ActiveAttack option
+      // Next step of a multi-step attack, waiting to appear once the previous
+      // step has resolved (and any hitstop has ended).
+      PendingAttack: ActiveAttack option
       Cooldown: float32
       MessageText: string
       MessageTime: float32
       IntroTime: float32
       Effects: Effects
-      PendingTransition: int option
+      // Set while a Counter's hitstop is running so the HP/phase check happens
+      // on the frame it ends.
+      AfterCounter: bool
       Rng: System.Random }
 
 let initialState (rng: System.Random) =
@@ -71,10 +76,11 @@ let initialState (rng: System.Random) =
       CityBlocks = 3
       Phase = 1
       Attack = None
+      PendingAttack = None
       Cooldown = -1.0f
       MessageText = ""
       MessageTime = 0.0f
       IntroTime = 0.0f
       Effects = noEffects
-      PendingTransition = None
+      AfterCounter = false
       Rng = rng }

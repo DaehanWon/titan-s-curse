@@ -144,3 +144,6 @@ let drawHudOutline () =
 let drawFlash (alpha: float32) =
     if alpha > 0.0f then
         Raylib.DrawRectangle(0, 0, Config.windowWidth, Config.windowHeight, Raylib.Fade(Color.White, alpha))
+
+let drawDim (alpha: float32) =
+    Raylib.DrawRectangle(0, 0, Config.windowWidth, Config.windowHeight, Raylib.Fade(Color.Black, alpha))
