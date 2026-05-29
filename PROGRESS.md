@@ -7,7 +7,7 @@ Checklist mirrored from CLAUDE.md. Tick each box as the item is done and committ
 - [x] 2. State.fs — types for game phase/mode, attack-in-progress, effect timers, run state.
 - [x] 3. Attacks.fs — A1..A6 data and the lane sequences; pure functions only.
 - [x] 4. Minimal Program.fs: open window, 60 fps loop, clear to a color, quit on Q / close.
-- [ ] 5. Render.fs — parallax scene (sky, midground, foreground silhouettes) and the full HUD.
+- [x] 5. Render.fs — parallax scene (sky, midground, foreground silhouettes) and the full HUD.
 - [ ] 6. Intro.fs — the 7-phase, 12.0 s intro driven by an accumulated timer.
 - [x] 7. Effects.fs — camera shake, white flash, hitstop, zoom-out timers.
 - [ ] 8. Parry core — telegraph lifecycle, parry window, J/K/L, PARRY!/HIT!, blocks.
