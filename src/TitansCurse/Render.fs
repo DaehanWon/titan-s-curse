@@ -12,7 +12,7 @@ let private darkCyan = Color(0uy, 128uy, 128uy, 255uy)
 // so that shake sampling does not perturb attack selection.
 let private shakeRng = System.Random()
 
-let private centeredText (text: string) y size (color: Color) =
+let centeredText (text: string) y size (color: Color) =
     let w = Raylib.MeasureText(text, size)
     Raylib.DrawText(text, (Config.windowWidth - w) / 2, y, size, color)
 
@@ -76,6 +76,15 @@ let drawTelegraph lane =
         Vector2(x, float32 cy + half),
         Vector2(x + w, float32 cy),
         Color.Red)
+
+let drawScene (s: GameState) =
+    drawSky ()
+    let mdx, mdy = Effects.shakeOffset shakeRng s.Effects Config.midgroundShakeFactor
+    drawCity mdx mdy
+    drawForeground s.Effects 0.0f
+    match s.Attack with
+    | Some a -> drawTelegraph (Attacks.displayedLane a)
+    | None -> ()
 
 let private drawHpBar hp =
     let x, y = Config.hpBarX1, Config.hpBarY1
