@@ -20,4 +20,15 @@ Checklist mirrored from CLAUDE.md. Tick each box as the item is done and committ
 
 ## Notes / judgement calls
 
-(none yet)
+- Message line ticks in real wall-clock time, not frozen under hitstop. R4.3 lists
+  message-display among the frozen timers, but R7.2/R7.3 set the phase banner and its
+  hitstop to the same 1500 ms running together, and R5.3 sets PARRY! to 200 ms. Freezing
+  the message under its own hitstop would double the visible time and fail T11, so the
+  specific duration requirements win over the general freeze list.
+- HP label clamps to 0 (never shows a negative number) and the HP bar fill clamps to
+  empty. A killing Counter can push HP below 0; the victory check uses the true value but
+  the HUD shows "TITAN HP: 0 / 100".
+- Defeat screen freezes the final frame (no residual shake). Victory keeps ticking the
+  effects so its 800 ms white flash animates while everything else is frozen.
+- Window relies on Raylib's default (non-resizable, windowed); no extra flags needed to
+  satisfy R1.1.

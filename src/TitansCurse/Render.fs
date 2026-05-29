@@ -107,7 +107,6 @@ let private drawResonance res =
     Raylib.DrawText("RESONANCE", x + 50, y - 24, 20, Color.White)
 
 let private drawCityBlocks blocks =
-    let destroyed = 3 - blocks
     Config.cityBlockPositions
     |> Array.iteri (fun i (bx, by) ->
         Raylib.DrawRectangle(bx, by, Config.cityBlockWidth, Config.cityBlockHeight, Color.Black)
@@ -117,7 +116,6 @@ let private drawCityBlocks blocks =
             let y2 = float32 (by + Config.cityBlockHeight)
             Raylib.DrawLineEx(Vector2(x1, y1), Vector2(x2, y2), 4f, Color.White)
             Raylib.DrawLineEx(Vector2(x1, y2), Vector2(x2, y1), 4f, Color.White))
-    ignore destroyed
 
 let private drawPhase phase =
     Raylib.DrawText(sprintf "PHASE %d" phase, Config.phaseTextX, Config.phaseTextY, Config.phaseTextSize, Color.White)

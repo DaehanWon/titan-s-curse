@@ -73,9 +73,12 @@ let private updatePlaying dt (s0: GameState) =
     let hitstopJustEnded = wasHitstop && not (Effects.hitstopActive eff)
     let s1 = { s0 with Effects = eff }
 
+    // Message line counts down in real time, not sim time: the phase banner and
+    // its hitstop are both 1500 ms and meant to run together, so freezing the
+    // message under hitstop would make it linger for double its stated duration.
     let s2 =
-        if simDt > 0.0f && s1.MessageTime > 0.0f then
-            let mt = s1.MessageTime - simDt
+        if s1.MessageTime > 0.0f then
+            let mt = s1.MessageTime - dt
             { s1 with MessageTime = max 0.0f mt; MessageText = (if mt <= 0.0f then "" else s1.MessageText) }
         else s1
 
@@ -180,9 +183,11 @@ let main _ =
             else s <- updatePlaying dt s
         | Paused ->
             if keyHit KeyboardKey.P then s <- { s with Mode = Playing }
-        | Victory | Defeat ->
+        | Victory ->
             if keyHit KeyboardKey.R then s <- initialState rng
             else s <- { s with Effects = Effects.tick s.Effects dt }
+        | Defeat ->
+            if keyHit KeyboardKey.R then s <- initialState rng
 
         draw s
 
