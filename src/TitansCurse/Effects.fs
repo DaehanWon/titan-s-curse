@@ -30,11 +30,14 @@ let tick (rng: System.Random) (e: Effects) dt =
     let flashAlpha =
         if e.FlashDur <= 0.0f then 0.0f
         else e.FlashInit * (flashTime / e.FlashDur)
+    let midAmp = e.ShakeAmp * Config.midgroundShakeFactor
     { e with
         ShakeTime = shakeTime
         ShakeAmp = (if active then e.ShakeAmp else 0.0f)
         ShakeFx = (if active then sample rng e.ShakeAmp else 0.0f)
         ShakeFy = (if active then sample rng e.ShakeAmp else 0.0f)
+        ShakeMx = (if active then sample rng midAmp else 0.0f)
+        ShakeMy = (if active then sample rng midAmp else 0.0f)
         FlashTime = flashTime
         FlashAlpha = flashAlpha
         CounterTime = max 0.0f (e.CounterTime - dt)

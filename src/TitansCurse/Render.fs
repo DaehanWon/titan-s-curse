@@ -75,9 +75,7 @@ let drawTelegraph lane =
 let drawScene (s: GameState) =
     drawSky ()
     let e = s.Effects
-    let mdx = int (round (e.ShakeFx * Config.midgroundShakeFactor))
-    let mdy = int (round (e.ShakeFy * Config.midgroundShakeFactor))
-    drawCity mdx mdy
+    drawCity (int (round e.ShakeMx)) (int (round e.ShakeMy))
     drawForeground e 0.0f
     match s.Attack with
     | Some a -> drawTelegraph (Attacks.displayedLane a)

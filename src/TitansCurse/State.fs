@@ -32,11 +32,13 @@ type Mode =
 type Effects =
     { ShakeAmp: float32
       ShakeTime: float32
-      // Foreground shake offset for the current frame, re-sampled while the shake
-      // runs. Stored here rather than sampled in Render so it freezes when the
-      // sim is paused or stopped. Midground uses this scaled by A/3.
+      // Foreground and midground shake offsets for the current frame, each
+      // re-sampled while the shake runs. Stored here rather than sampled in
+      // Render so they freeze when the sim is paused or stopped.
       ShakeFx: float32
       ShakeFy: float32
+      ShakeMx: float32
+      ShakeMy: float32
       FlashAlpha: float32
       FlashInit: float32
       FlashTime: float32
@@ -49,6 +51,8 @@ let noEffects =
       ShakeTime = 0.0f
       ShakeFx = 0.0f
       ShakeFy = 0.0f
+      ShakeMx = 0.0f
+      ShakeMy = 0.0f
       FlashAlpha = 0.0f
       FlashInit = 0.0f
       FlashTime = 0.0f
