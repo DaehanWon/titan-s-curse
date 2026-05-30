@@ -278,3 +278,35 @@ let drawFlash (alpha: float32) =
 
 let drawDim (alpha: float32) =
     Raylib.DrawRectangle(0, 0, Config.windowWidth, Config.windowHeight, Raylib.Fade(Color.Black, alpha))
+
+let drawRedVignette (alpha: float32) =
+    if alpha > 0.0f then
+        let edge = Raylib.Fade(Color(110uy, 16uy, 16uy, 255uy), alpha)
+        let clear = Raylib.Fade(Color(110uy, 16uy, 16uy, 255uy), 0.0f)
+        let band = 220
+        Raylib.DrawRectangleGradientV(0, 0, Config.windowWidth, band, edge, clear)
+        Raylib.DrawRectangleGradientV(0, Config.windowHeight - band, Config.windowWidth, band, clear, edge)
+        Raylib.DrawRectangleGradientH(0, 0, band, Config.windowHeight, edge, clear)
+        Raylib.DrawRectangleGradientH(Config.windowWidth - band, 0, band, Config.windowHeight, clear, edge)
+
+let drawScanlines (alpha: float32) =
+    if alpha > 0.0f then
+        let c = Raylib.Fade(Color(120uy, 20uy, 20uy, 255uy), alpha * 0.25f)
+        let mutable y = 0
+        while y < Config.windowHeight do
+            Raylib.DrawRectangle(0, y, Config.windowWidth, 1, c)
+            y <- y + 4
+
+let drawWireBox (x: int) (y: int) (w: int) (h: int) (alpha: float32) =
+    if alpha > 0.0f then
+        Raylib.DrawRectangleLines(x, y, w, h, Raylib.Fade(darkCyan, alpha))
+
+let drawStagedHudOutline (a1: float32) (a2: float32) (a3: float32) (a4: float32) =
+    drawWireBox Config.hpBarX1 Config.hpBarY1 (Config.hpBarX2 - Config.hpBarX1) (Config.hpBarY2 - Config.hpBarY1) a1
+    drawWireBox Config.resonanceBarX1 Config.resonanceBarY1
+                (Config.resonanceBarX2 - Config.resonanceBarX1)
+                (Config.resonanceBarY2 - Config.resonanceBarY1) a2
+    for (bx, by) in Config.cityBlockPositions do
+        drawWireBox bx by Config.cityBlockWidth Config.cityBlockHeight a3
+    if a4 > 0.0f then
+        Raylib.DrawText("PHASE 1", Config.phaseTextX, Config.phaseTextY, Config.phaseTextSize, Raylib.Fade(darkCyan, a4))
