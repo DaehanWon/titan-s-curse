@@ -305,6 +305,49 @@ let drawRedFlash (alpha: float32) =
     if alpha > 0.0f then
         Raylib.DrawRectangle(0, 0, Config.windowWidth, Config.windowHeight, Raylib.Fade(Color(200uy, 30uy, 30uy, 255uy), alpha))
 
+// 12 sparse short red streaks radiating from screen center while a Counter is running.
+let drawCounterStreaks (counterRemaining: float32) =
+    if counterRemaining <= 0.0f then ()
+    else
+        let elapsed = Config.counterDuration - counterRemaining
+        let pNorm = elapsed / Config.counterDuration
+        let cx, cy = 640f, 360f
+        let baseR = 120f + 360f * pNorm
+        let alpha = (1.0f - abs (pNorm - 0.5f) * 2.0f) * 0.7f
+        if alpha > 0.0f then
+            let col = Raylib.Fade(Color(255uy, 80uy, 60uy, 255uy), alpha)
+            for i in 0 .. 11 do
+                let theta = float i * Math.PI * 2.0 / 12.0
+                let dx = float32 (cos theta)
+                let dy = float32 (sin theta)
+                let r1 = baseR
+                let r2 = baseR + 60f
+                Raylib.DrawLineEx(Vector2(cx + dx * r1, cy + dy * r1),
+                                  Vector2(cx + dx * r2, cy + dy * r2),
+                                  3f, col)
+
+let drawAmberWash (alpha: float32) =
+    if alpha > 0.0f then
+        Raylib.DrawRectangle(0, 0, Config.windowWidth, Config.windowHeight,
+                             Raylib.Fade(Color(255uy, 180uy, 90uy, 255uy), alpha * 0.35f))
+
+// A short hint dot near the Titan's hand, used when the next attack is close.
+let drawAttackHint (alpha: float32) =
+    if alpha > 0.0f then
+        let col = Raylib.Fade(Color(220uy, 60uy, 40uy, 255uy), alpha)
+        Raylib.DrawRectangle(914, 588, 6, 6, col)
+
+let drawDefeatStreaks (t: float) =
+    // a few diagonal red streaks sliding down the mech, slow
+    let col = Raylib.Fade(Color(180uy, 30uy, 30uy, 255uy), 0.6f)
+    for i in 0 .. 3 do
+        let offset = (float i * 0.7 + t * 0.25) % 1.0
+        let y = 480.0 + offset * 180.0
+        let x = 170.0 + float i * 30.0
+        Raylib.DrawTriangle(Vector2(float32 x, float32 y),
+                            Vector2(float32 x + 4f, float32 y),
+                            Vector2(float32 x + 12f, float32 y + 28f), col)
+
 let drawDim (alpha: float32) =
     Raylib.DrawRectangle(0, 0, Config.windowWidth, Config.windowHeight, Raylib.Fade(Color.Black, alpha))
 

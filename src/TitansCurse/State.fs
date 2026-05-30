@@ -92,6 +92,8 @@ type GameState =
       // Wall-clock seconds since the run started; drives idle cosmetic motion
       // (Titan eye flicker, horizon glow pulse). Never reset by gameplay events.
       Clock: float
+      // ms since entering Victory mode; drives the amber wash and Titan slump.
+      VictoryAge: float32
       Rng: System.Random }
 
 let initialState (rng: System.Random) =
@@ -109,4 +111,5 @@ let initialState (rng: System.Random) =
       Effects = noEffects
       AfterCounter = false
       Clock = 0.0
+      VictoryAge = 0.0f
       Rng = rng }

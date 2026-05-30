@@ -133,9 +133,19 @@ let private updatePlaying dt (s0: GameState) =
             triggerCounter afterAttack
         else afterAttack
 
-let private drawSceneWithAmbience (s: GameState) (titanAlpha: float32) =
-    let eyes = Render.idleEyeAlpha s.Clock
-    Render.drawScene s 0.0f eyes titanAlpha
+let private drawSceneWithAmbience (s: GameState) (titanAlpha: float32) (titanYOff: float32) (eyesOverride: float32 option) =
+    let eyes = defaultArg eyesOverride (Render.idleEyeAlpha s.Clock)
+    Render.drawScene s titanYOff eyes titanAlpha
+
+// Soft pulsing dot at the Titan's hand when an attack is imminent — appears
+// once the cooldown is below ~500 ms and no telegraph is active.
+let private attackHintAlpha (s: GameState) =
+    if s.Attack.IsSome || s.PendingAttack.IsSome then 0.0f
+    elif s.Cooldown <= 0.0f || s.Cooldown > 500.0f then 0.0f
+    else
+        let p = (500.0f - s.Cooldown) / 500.0f
+        let pulse = 0.5 + 0.5 * sin (s.Clock * 6.0) |> float32
+        p * (0.4f + 0.6f * pulse)
 
 let private draw (s: GameState) =
     Raylib.BeginDrawing()
@@ -143,27 +153,35 @@ let private draw (s: GameState) =
     match s.Mode with
     | Intro -> Intro.draw s
     | Playing ->
-        drawSceneWithAmbience s 1.0f
+        drawSceneWithAmbience s 1.0f 0.0f None
+        Render.drawAttackHint (attackHintAlpha s)
+        Render.drawCounterStreaks s.Effects.CounterTime
         Render.drawRedFlash s.Effects.RedAlpha
         Render.drawHud s
         Render.drawFlash s.Effects.FlashAlpha
     | Paused ->
-        drawSceneWithAmbience s 1.0f
+        drawSceneWithAmbience s 1.0f 0.0f None
         Render.drawRedFlash s.Effects.RedAlpha
         Render.drawHud s
         Render.drawFlash s.Effects.FlashAlpha
         Render.drawDim Config.pauseOverlayAlpha
         Render.centeredText "PAUSED -- Press P to Resume" 336 48 Color.White
     | Victory ->
-        drawSceneWithAmbience s 1.0f
+        let slumpP = min 1.0f (s.VictoryAge / 1500.0f)
+        let yOff = slumpP * 40.0f
+        let alphaT = 1.0f - slumpP * 0.5f
+        let amber = min 1.0f (s.VictoryAge / 1500.0f)
+        drawSceneWithAmbience s alphaT yOff (Some (Render.idleEyeAlpha s.Clock * (1.0f - slumpP)))
+        Render.drawAmberWash amber
         Render.drawHud s
         Render.drawFlash s.Effects.FlashAlpha
         Render.centeredText "VICTORY" 300 96 Color.White
         Render.centeredText "Press R to Retry, Q to Quit" 420 28 Color.White
     | Defeat ->
-        drawSceneWithAmbience s 1.0f
+        drawSceneWithAmbience s 1.0f 0.0f (Some 1.0f)
         Render.drawHud s
         Render.drawDim Config.defeatOverlayAlpha
+        Render.drawDefeatStreaks s.Clock
         Render.centeredText "DEFEAT" 300 96 Color.Red
         Render.centeredText "Press R to Retry, Q to Quit" 420 28 Color.White
     Raylib.EndDrawing()
@@ -196,7 +214,10 @@ let main _ =
             if keyHit KeyboardKey.P then s <- { s with Mode = Playing }
         | Victory ->
             if keyHit KeyboardKey.R then s <- initialState rng
-            else s <- { s with Effects = Effects.tick shakeRng s.Effects dt }
+            else
+                s <- { s with
+                        Effects = Effects.tick shakeRng s.Effects dt
+                        VictoryAge = s.VictoryAge + dt }
         | Defeat ->
             if keyHit KeyboardKey.R then s <- initialState rng
 
