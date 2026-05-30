@@ -78,6 +78,9 @@ type GameState =
       // Set while a Counter's hitstop is running so the HP/phase check happens
       // on the frame it ends.
       AfterCounter: bool
+      // Wall-clock seconds since the run started; drives idle cosmetic motion
+      // (Titan eye flicker, horizon glow pulse). Never reset by gameplay events.
+      Clock: float
       Rng: System.Random }
 
 let initialState (rng: System.Random) =
@@ -94,4 +97,5 @@ let initialState (rng: System.Random) =
       IntroTime = 0.0f
       Effects = noEffects
       AfterCounter = false
+      Clock = 0.0
       Rng = rng }

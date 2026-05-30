@@ -132,29 +132,33 @@ let private updatePlaying dt (s0: GameState) =
             triggerCounter afterAttack
         else afterAttack
 
+let private drawSceneWithAmbience (s: GameState) (titanAlpha: float32) =
+    let eyes = Render.idleEyeAlpha s.Clock
+    Render.drawScene s 0.0f eyes titanAlpha
+
 let private draw (s: GameState) =
     Raylib.BeginDrawing()
     Raylib.ClearBackground(Color.Black)
     match s.Mode with
     | Intro -> Intro.draw s
     | Playing ->
-        Render.drawScene s
+        drawSceneWithAmbience s 1.0f
         Render.drawHud s
         Render.drawFlash s.Effects.FlashAlpha
     | Paused ->
-        Render.drawScene s
+        drawSceneWithAmbience s 1.0f
         Render.drawHud s
         Render.drawFlash s.Effects.FlashAlpha
         Render.drawDim Config.pauseOverlayAlpha
         Render.centeredText "PAUSED -- Press P to Resume" 336 48 Color.White
     | Victory ->
-        Render.drawScene s
+        drawSceneWithAmbience s 1.0f
         Render.drawHud s
         Render.drawFlash s.Effects.FlashAlpha
         Render.centeredText "VICTORY" 300 96 Color.White
         Render.centeredText "Press R to Retry, Q to Quit" 420 28 Color.White
     | Defeat ->
-        Render.drawScene s
+        drawSceneWithAmbience s 1.0f
         Render.drawHud s
         Render.drawDim Config.defeatOverlayAlpha
         Render.centeredText "DEFEAT" 300 96 Color.Red
@@ -172,6 +176,7 @@ let main _ =
 
     while not quit && not (Raylib.WindowShouldClose()) do
         let dt = Raylib.GetFrameTime() * 1000.0f
+        s <- { s with Clock = s.Clock + float (dt / 1000.0f) }
         if keyHit KeyboardKey.Q then quit <- true
 
         match s.Mode with
