@@ -252,6 +252,29 @@ let private drawPhase phase =
 let private drawMessage (text: string) =
     if text <> "" then centeredText text Config.messageLineY Config.messageTextSize Color.White
 
+// Returns true if the message is a phase-transition banner.
+let private isBanner (text: string) =
+    text.StartsWith("PHASE 2") || text.StartsWith("PHASE 3")
+
+let private drawBannerSweep (remaining: float32) =
+    let total = Config.phaseTransitionMessageDuration
+    let elapsed = total - remaining
+    let sweepDur = 250.0f
+    let centerY = Config.messageLineY + Config.messageTextSize / 2
+    let bandH = Config.messageTextSize + 20
+    let bandY = centerY - bandH / 2
+    let fullW = Config.windowWidth
+    let red = Raylib.Fade(Color(180uy, 40uy, 30uy, 255uy), 0.55f)
+    if elapsed < sweepDur then
+        let p = elapsed / sweepDur
+        Raylib.DrawRectangle(0, bandY, int (float32 fullW * p), bandH, red)
+    elif remaining < sweepDur then
+        let p = remaining / sweepDur
+        let w = int (float32 fullW * p)
+        Raylib.DrawRectangle(fullW - w, bandY, w, bandH, red)
+    else
+        Raylib.DrawRectangle(0, bandY, fullW, bandH, red)
+
 let drawHud (s: GameState) =
     drawLaneGuides 1.0f
     drawLaneLabels 1.0f 0.0f
@@ -259,7 +282,9 @@ let drawHud (s: GameState) =
     drawResonance s.Resonance
     drawCityBlocks s.CityBlocks
     drawPhase s.Phase
-    if s.MessageTime > 0.0f then drawMessage s.MessageText
+    if s.MessageTime > 0.0f then
+        if isBanner s.MessageText then drawBannerSweep s.MessageTime
+        drawMessage s.MessageText
 
 let drawHudOutline () =
     Raylib.DrawRectangleLines(Config.hpBarX1, Config.hpBarY1,
@@ -275,6 +300,10 @@ let drawHudOutline () =
 let drawFlash (alpha: float32) =
     if alpha > 0.0f then
         Raylib.DrawRectangle(0, 0, Config.windowWidth, Config.windowHeight, Raylib.Fade(Color.White, alpha))
+
+let drawRedFlash (alpha: float32) =
+    if alpha > 0.0f then
+        Raylib.DrawRectangle(0, 0, Config.windowWidth, Config.windowHeight, Raylib.Fade(Color(200uy, 30uy, 30uy, 255uy), alpha))
 
 let drawDim (alpha: float32) =
     Raylib.DrawRectangle(0, 0, Config.windowWidth, Config.windowHeight, Raylib.Fade(Color.Black, alpha))

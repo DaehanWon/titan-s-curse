@@ -62,7 +62,8 @@ let private startTransition newPhase (s: GameState) =
         if newPhase = 2 then "PHASE 2 -- THE TITAN AWAKENS"
         else "PHASE 3 -- FINAL STAND"
     let shaken = Effects.triggerShake s.Effects Config.phaseTransitionShakeAmplitude Config.phaseTransitionMessageDuration
-    let eff = Effects.triggerHitstop shaken Config.phaseTransitionHitstop
+    let red = Effects.triggerRedFlash shaken 0.4f 200.0f
+    let eff = Effects.triggerHitstop red Config.phaseTransitionHitstop
     { s with
         Phase = newPhase
         MessageText = msg
@@ -143,10 +144,12 @@ let private draw (s: GameState) =
     | Intro -> Intro.draw s
     | Playing ->
         drawSceneWithAmbience s 1.0f
+        Render.drawRedFlash s.Effects.RedAlpha
         Render.drawHud s
         Render.drawFlash s.Effects.FlashAlpha
     | Paused ->
         drawSceneWithAmbience s 1.0f
+        Render.drawRedFlash s.Effects.RedAlpha
         Render.drawHud s
         Render.drawFlash s.Effects.FlashAlpha
         Render.drawDim Config.pauseOverlayAlpha

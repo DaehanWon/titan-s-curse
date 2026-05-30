@@ -8,6 +8,9 @@ let triggerShake (e: Effects) amp dur =
 let triggerFlash (e: Effects) initAlpha dur =
     { e with FlashAlpha = initAlpha; FlashInit = initAlpha; FlashTime = dur; FlashDur = dur }
 
+let triggerRedFlash (e: Effects) initAlpha dur =
+    { e with RedAlpha = initAlpha; RedInit = initAlpha; RedTime = dur; RedDur = dur }
+
 let triggerHitstop (e: Effects) dur =
     { e with Hitstop = dur }
 
@@ -31,6 +34,10 @@ let tick (rng: System.Random) (e: Effects) dt =
         if e.FlashDur <= 0.0f then 0.0f
         else e.FlashInit * (flashTime / e.FlashDur)
     let midAmp = e.ShakeAmp * Config.midgroundShakeFactor
+    let redTime = max 0.0f (e.RedTime - dt)
+    let redAlpha =
+        if e.RedDur <= 0.0f then 0.0f
+        else e.RedInit * (redTime / e.RedDur)
     { e with
         ShakeTime = shakeTime
         ShakeAmp = (if active then e.ShakeAmp else 0.0f)
@@ -40,6 +47,8 @@ let tick (rng: System.Random) (e: Effects) dt =
         ShakeMy = (if active then sample rng midAmp else 0.0f)
         FlashTime = flashTime
         FlashAlpha = flashAlpha
+        RedTime = redTime
+        RedAlpha = redAlpha
         CounterTime = max 0.0f (e.CounterTime - dt)
         Hitstop = max 0.0f (e.Hitstop - dt) }
 

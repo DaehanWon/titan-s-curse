@@ -43,6 +43,13 @@ type Effects =
       FlashInit: float32
       FlashTime: float32
       FlashDur: float32
+      // Brief red overlay used by phase-transition entry. Same linear-decay model
+      // as the white flash; kept separate so a parry mid-transition does not
+      // overwrite the red transition flash.
+      RedAlpha: float32
+      RedInit: float32
+      RedTime: float32
+      RedDur: float32
       Hitstop: float32
       CounterTime: float32 }
 
@@ -57,6 +64,10 @@ let noEffects =
       FlashInit = 0.0f
       FlashTime = 0.0f
       FlashDur = 0.0f
+      RedAlpha = 0.0f
+      RedInit = 0.0f
+      RedTime = 0.0f
+      RedDur = 0.0f
       Hitstop = 0.0f
       CounterTime = 0.0f }
 
