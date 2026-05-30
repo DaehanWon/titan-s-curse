@@ -94,6 +94,15 @@ type GameState =
       Clock: float
       // ms since entering Victory mode; drives the amber wash and Titan slump.
       VictoryAge: float32
+      // ms since entering Defeat mode; drives the closing-line fade-in.
+      DefeatAge: float32
+      // ms since the most recent successful parry; used to grow the new
+      // resonance segment and flash the mech visor white briefly.
+      ParryFx: float32
+      // Lane the player should have parried on the most recent miss, plus ms
+      // remaining on the brighter band flash so the player learns the lane.
+      MissLane: Lane option
+      MissLaneTime: float32
       Rng: System.Random }
 
 let initialState (rng: System.Random) =
@@ -112,4 +121,8 @@ let initialState (rng: System.Random) =
       AfterCounter = false
       Clock = 0.0
       VictoryAge = 0.0f
+      DefeatAge = 0.0f
+      ParryFx = 9999.0f
+      MissLane = None
+      MissLaneTime = 0.0f
       Rng = rng }

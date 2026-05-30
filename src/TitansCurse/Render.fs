@@ -20,10 +20,6 @@ let private horizonGlow = Color(200uy, 60uy,  30uy,  255uy)
 // horizon band sits a few pixels above the tallest building (top y = 400)
 let private horizonY = 394
 
-// gentle 0.84..1.0 flicker on an ~800 ms cycle
-let idleEyeAlpha (t: float) =
-    0.92f + 0.08f * float32 (sin (2.0 * Math.PI * t / 0.8))
-
 let centeredText (text: string) y size (color: Color) =
     let w = Raylib.MeasureText(text, size)
     Raylib.DrawText(text, (Config.windowWidth - w) / 2, y, size, color)
@@ -65,80 +61,121 @@ let drawCity (dx: int) (dy: int) =
         for (rx, ry, ww, hh) in wins do
             Raylib.DrawRectangle(x + dx + rx, topY + dy + ry, ww, hh, lightWindow)
 
-let private drawMech () =
-    Raylib.DrawRectangle(170, 598, 30, 82, Color.Black)
-    Raylib.DrawRectangle(232, 598, 30, 82, Color.Black)
-    Raylib.DrawRectangle(162, 580, 110, 26, Color.Black)
-    Raylib.DrawRectangle(157, 520, 122, 70, Color.Black)
-    // faint chest-plate split
-    Raylib.DrawRectangle(215, 530, 4, 50, ribDark)
-    Raylib.DrawTriangle(Vector2(140f, 530f), Vector2(170f, 520f), Vector2(150f, 498f), Color.Black)
-    Raylib.DrawTriangle(Vector2(264f, 520f), Vector2(294f, 530f), Vector2(284f, 498f), Color.Black)
-    Raylib.DrawRectangle(132, 528, 24, 102, Color.Black)
-    Raylib.DrawRectangle(280, 528, 24, 102, Color.Black)
-    Raylib.DrawRectangle(126, 624, 32, 24, Color.Black)
-    Raylib.DrawRectangle(278, 624, 32, 24, Color.Black)
-    Raylib.DrawRectangle(200, 498, 32, 24, Color.Black)
-    Raylib.DrawRectangle(190, 470, 52, 32, Color.Black)
-    // single horizontal visor slit
-    Raylib.DrawRectangle(196, 482, 40, 4, cyanVisor)
-    Raylib.DrawRectangle(214, 458, 4, 14, Color.Black)
+let private mechRimGrey = Color(110uy, 110uy, 110uy, 255uy)
 
-let private drawTitan (yOff: float32) (titanAlpha: float32) (eyesAlpha: float32) =
+// Mech roughly 280 px tall, planted at ground line ~620. Centered around x≈215.
+let private drawMech (visorAlpha: float32) (visorWhiteAlpha: float32) =
+    // Legs
+    Raylib.DrawRectangle(168, 568, 30, 60, Color.Black)
+    Raylib.DrawRectangle(232, 568, 30, 60, Color.Black)
+    Raylib.DrawRectangle(160, 624, 46, 12, Color.Black)
+    Raylib.DrawRectangle(224, 624, 46, 12, Color.Black)
+    // Hips
+    Raylib.DrawRectangle(162, 552, 110, 22, Color.Black)
+    // Torso
+    Raylib.DrawRectangle(158, 480, 122, 78, Color.Black)
+    Raylib.DrawRectangle(215, 490, 4, 60, ribDark)
+    // Shoulders
+    Raylib.DrawTriangle(Vector2(140f, 490f), Vector2(170f, 480f), Vector2(150f, 458f), Color.Black)
+    Raylib.DrawTriangle(Vector2(264f, 480f), Vector2(294f, 490f), Vector2(284f, 458f), Color.Black)
+    // Arms
+    Raylib.DrawRectangle(132, 488, 24, 100, Color.Black)
+    Raylib.DrawRectangle(278, 488, 24, 100, Color.Black)
+    Raylib.DrawRectangle(126, 584, 32, 18, Color.Black)
+    Raylib.DrawRectangle(278, 584, 32, 18, Color.Black)
+    // Neck + head
+    Raylib.DrawRectangle(200, 458, 32, 22, Color.Black)
+    Raylib.DrawRectangle(190, 420, 52, 38, Color.Black)
+    Raylib.DrawRectangle(214, 408, 4, 14, Color.Black)
+    // Visor
+    if visorAlpha > 0.0f then
+        Raylib.DrawRectangle(196, 432, 40, 6, Raylib.Fade(cyanVisor, visorAlpha))
+    if visorWhiteAlpha > 0.0f then
+        Raylib.DrawRectangle(196, 432, 40, 6, Raylib.Fade(Color.White, visorWhiteAlpha))
+    // Rim — a faint lighter outline along the key vertical edges so the mech
+    // separates from the city silhouette behind it.
+    Raylib.DrawRectangle(157, 480, 2, 78, mechRimGrey)
+    Raylib.DrawRectangle(279, 480, 2, 78, mechRimGrey)
+    Raylib.DrawRectangle(189, 420, 2, 38, mechRimGrey)
+    Raylib.DrawRectangle(241, 420, 2, 38, mechRimGrey)
+
+// Atlas. Designed so the silhouette fits y∈[80,620] with feet on the ground
+// line at y=620 and head topping out near y=80, well clear of the HP bar at
+// y=30..60 even under the 24 px transition shake.
+let private drawTitan (yOff: float32) (titanAlpha: float32) (leftEyeAlpha: float32) (rightEyeAlpha: float32) =
     let y v = int (float32 v + yOff)
     let fy v = float32 v + yOff
     let body = Raylib.Fade(Color.Black, titanAlpha)
     let rib  = Raylib.Fade(ribDark, titanAlpha)
 
-    Raylib.DrawRectangle(965, y 470, 60, 250, body)
-    Raylib.DrawRectangle(1075, y 470, 60, 250, body)
-    Raylib.DrawTriangle(Vector2(945f, fy 720), Vector2(1030f, fy 720), Vector2(965f, fy 692), body)
-    Raylib.DrawTriangle(Vector2(1070f, fy 720), Vector2(1155f, fy 720), Vector2(1135f, fy 692), body)
+    // Legs (top y=460 → ground y=620)
+    Raylib.DrawRectangle(975, y 460, 50, 160, body)
+    Raylib.DrawRectangle(1085, y 460, 50, 160, body)
+    // feet
+    Raylib.DrawTriangle(Vector2(960f, fy 620), Vector2(1040f, fy 620), Vector2(975f, fy 600), body)
+    Raylib.DrawTriangle(Vector2(1080f, fy 620), Vector2(1160f, fy 620), Vector2(1145f, fy 600), body)
 
-    Raylib.DrawRectangle(900, y 240, 48, 200, body)
-    Raylib.DrawRectangle(896, y 430, 56, 140, body)
-    Raylib.DrawRectangle(1152, y 240, 48, 200, body)
-    Raylib.DrawRectangle(1148, y 430, 56, 140, body)
-    Raylib.DrawRectangle(880, y 562, 70, 30, body)
-    Raylib.DrawRectangle(1146, y 562, 70, 30, body)
+    // Torso block (y=270..460)
+    Raylib.DrawRectangle(945, y 270, 220, 200, body)
+    // ribbed plating
+    for ry in [ 295; 325; 355; 390; 430 ] do
+        Raylib.DrawRectangle(960, y ry, 190, 2, rib)
 
-    Raylib.DrawRectangle(940, y 220, 220, 280, body)
-    Raylib.DrawCircle(940, y 240, 56f, body)
-    Raylib.DrawCircle(1160, y 240, 56f, body)
+    // Arms hanging down from shoulders (y=260..520)
+    Raylib.DrawRectangle(900, y 270, 44, 180, body)
+    Raylib.DrawRectangle(894, y 440, 56, 90, body)
+    Raylib.DrawRectangle(1166, y 270, 44, 180, body)
+    Raylib.DrawRectangle(1160, y 440, 56, 90, body)
+    // hand pads
+    Raylib.DrawRectangle(880, y 520, 80, 24, body)
+    Raylib.DrawRectangle(1150, y 520, 80, 24, body)
 
-    // jagged spikes along the upper right shoulder
+    // Shoulder masses on top of the torso (y=240..280)
+    Raylib.DrawRectangle(900, y 240, 90, 50, body)
+    Raylib.DrawRectangle(1120, y 240, 90, 50, body)
+    Raylib.DrawTriangle(Vector2(900f, fy 250), Vector2(960f, fy 240), Vector2(900f, fy 285), body)
+    Raylib.DrawTriangle(Vector2(1210f, fy 250), Vector2(1150f, fy 240), Vector2(1210f, fy 285), body)
+
+    // Back-spikes along the shoulders, mirrored
     for i in 0 .. 4 do
-        let bx = float32 (1150 + i * 8)
-        let by = fy (220 - i * 6)
-        Raylib.DrawTriangle(Vector2(bx, by),
-                            Vector2(bx + 14f, by),
-                            Vector2(bx + 18f, by - 22f), body)
+        let by = fy (240 - i * 5)
+        let lx = float32 (980 - i * 6)
+        Raylib.DrawTriangle(Vector2(lx, by), Vector2(lx + 12f, by), Vector2(lx + 6f, by - 22f), body)
+        let rx = float32 (1120 + i * 6)
+        Raylib.DrawTriangle(Vector2(rx, by), Vector2(rx + 12f, by), Vector2(rx + 6f, by - 22f), body)
 
-    // ribbed plating across the torso
-    for ry in [ 260; 290; 322; 360; 405 ] do
-        Raylib.DrawRectangle(958, y ry, 184, 2, rib)
+    // Neck (y=210..240) — narrower than the head
+    Raylib.DrawRectangle(1030, y 210, 50, 32, body)
 
-    Raylib.DrawTriangle(Vector2(990f, fy 200), Vector2(1110f, fy 200), Vector2(1050f, fy 232), body)
-    Raylib.DrawRectangle(1015, y 190, 70, 30, body)
-    Raylib.DrawRectangle(990, y 108, 120, 84, body)
-    Raylib.DrawTriangle(Vector2(990f, fy 108), Vector2(1012f, fy 108), Vector2(978f, fy 36), body)
-    Raylib.DrawTriangle(Vector2(1088f, fy 108), Vector2(1110f, fy 108), Vector2(1122f, fy 36), body)
+    // Head (y=110..210), centered around x=1055
+    Raylib.DrawRectangle(995, y 110, 120, 100, body)
+    // jaw taper
+    Raylib.DrawTriangle(Vector2(995f, fy 200), Vector2(1115f, fy 200), Vector2(1055f, fy 232), body)
+    // horns — apex at y=88 so even under the 24 px transition shake they sit
+    // below the HP bar (y=60)
+    Raylib.DrawTriangle(Vector2(995f, fy 110), Vector2(1015f, fy 110), Vector2(980f, fy 88), body)
+    Raylib.DrawTriangle(Vector2(1095f, fy 110), Vector2(1115f, fy 110), Vector2(1130f, fy 88), body)
+    Raylib.DrawTriangle(Vector2(1040f, fy 110), Vector2(1070f, fy 110), Vector2(1055f, fy 96), body)
 
-    // recessed eye sockets so the lit dots read as set into the head
-    Raylib.DrawRectangle(1005, y 138, 22, 12, rib)
-    Raylib.DrawRectangle(1073, y 138, 22, 12, rib)
-    if eyesAlpha > 0.0f then
-        let eye = Raylib.Fade(eyeRed, eyesAlpha * titanAlpha)
-        Raylib.DrawRectangle(1009, y 141, 14, 6, eye)
-        Raylib.DrawRectangle(1077, y 141, 14, 6, eye)
+    // Eye sockets
+    Raylib.DrawRectangle(1008, y 142, 22, 10, rib)
+    Raylib.DrawRectangle(1080, y 142, 22, 10, rib)
+    if leftEyeAlpha > 0.0f then
+        Raylib.DrawRectangle(1012, y 144, 14, 6, Raylib.Fade(eyeRed, leftEyeAlpha * titanAlpha))
+    if rightEyeAlpha > 0.0f then
+        Raylib.DrawRectangle(1084, y 144, 14, 6, Raylib.Fade(eyeRed, rightEyeAlpha * titanAlpha))
 
-let drawForeground (e: Effects) (titanYOff: float32) (eyesAlpha: float32) (titanAlpha: float32) =
+// Per-eye alpha so the two eyes flicker out of sync. visorAlpha is the steady
+// cyan visor and visorWhite is the post-parry flash on top of it.
+let drawForeground (e: Effects) (titanYOff: float32) (titanAlpha: float32)
+                   (leftEye: float32) (rightEye: float32)
+                   (visorAlpha: float32) (visorWhite: float32) =
     let scale = Effects.counterScale e
     let cam = Camera2D(Vector2(640f + e.ShakeFx, 360f + e.ShakeFy),
                        Vector2(640f, 360f), 0f, scale)
     Raylib.BeginMode2D(cam)
-    drawMech ()
-    drawTitan titanYOff titanAlpha eyesAlpha
+    drawMech visorAlpha visorWhite
+    drawTitan titanYOff titanAlpha leftEye rightEye
     Raylib.EndMode2D()
 
 let private laneCenterY lane =
@@ -147,20 +184,62 @@ let private laneCenterY lane =
     | Mid  -> Config.telegraphYMid
     | Low  -> Config.telegraphYLow
 
+let private laneBounds lane =
+    match lane with
+    | High -> 80,  280
+    | Mid  -> 280, 480
+    | Low  -> 480, 640
+
+let private laneTint lane =
+    match lane with
+    | High -> Color(220uy, 180uy,  90uy, 255uy)  // warm yellow
+    | Mid  -> Color(120uy, 200uy, 220uy, 255uy)  // cyan
+    | Low  -> Color(220uy,  80uy,  80uy, 255uy)  // crimson
+
 let drawLaneGuides (alpha: float32) =
     if alpha > 0.0f then
-        let c = Raylib.Fade(darkRed, alpha * 0.35f)
+        let c = Raylib.Fade(dimGrey, alpha * 0.4f)
         for ly in [ 80; 280; 480; 640 ] do
             Raylib.DrawRectangle(0, ly, Config.windowWidth, 1, c)
 
-let drawLaneLabels (alpha: float32) (highHighlight: float32) =
+// Three faint horizontal bands across the whole width, one per lane. activeLane
+// optionally lifts that lane's band brighter, with extra brightness when the
+// parry window is open.
+let drawLaneBands (baseAlpha: float32) (activeLane: Lane option) (windowOpen: bool) =
+    if baseAlpha > 0.0f then
+        for lane in [ High; Mid; Low ] do
+            let lo, hi = laneBounds lane
+            let isActive = activeLane = Some lane
+            let mul =
+                if isActive && windowOpen then 6.0f
+                elif isActive then 3.5f
+                else 1.0f
+            let a = baseAlpha * 0.04f * mul
+            Raylib.DrawRectangle(0, lo, Config.windowWidth, hi - lo,
+                                 Raylib.Fade(laneTint lane, a))
+
+let drawMissLaneFlash (lane: Lane) (alpha: float32) =
     if alpha > 0.0f then
-        let dim = Raylib.Fade(dimGrey, alpha * 0.55f)
-        let h = max 0.0f (min 1.0f highHighlight)
-        let hi = Raylib.Fade(Color(190uy, 210uy, 220uy, 255uy), alpha * (0.55f + 0.4f * h))
-        Raylib.DrawText("HIGH", 10, Config.telegraphYHigh - 8, 16, hi)
-        Raylib.DrawText("MID",  10, Config.telegraphYMid  - 8, 16, dim)
-        Raylib.DrawText("LOW",  10, Config.telegraphYLow  - 8, 16, dim)
+        let lo, hi = laneBounds lane
+        Raylib.DrawRectangle(0, lo, Config.windowWidth, hi - lo,
+                             Raylib.Fade(Color(240uy, 60uy, 50uy, 255uy), alpha * 0.5f))
+
+let private keyForLane lane =
+    match lane with High -> "J" | Mid -> "K" | Low -> "L"
+
+let private laneName lane =
+    match lane with High -> "HIGH" | Mid -> "MID" | Low -> "LOW"
+
+let drawLaneLabels (alpha: float32) (activeLane: Lane option) =
+    if alpha > 0.0f then
+        for lane in [ High; Mid; Low ] do
+            let cy = laneCenterY lane
+            let isActive = activeLane = Some lane
+            let tint = laneTint lane
+            let aText = alpha * (if isActive then 1.0f else 0.55f)
+            let aKey  = alpha * (if isActive then 1.0f else 0.65f)
+            Raylib.DrawText(sprintf "[%s]" (keyForLane lane), 14, cy - 8, 16, Raylib.Fade(tint, aKey))
+            Raylib.DrawText(laneName lane, 50, cy - 8, 16, Raylib.Fade(tint, aText))
 
 let private drawTriangleAt cy alpha (col: Color) =
     let x = float32 Config.telegraphX
@@ -205,12 +284,33 @@ let drawTelegraph (a: ActiveAttack) =
             drawTriangleAt cy (1.0f - p) Color.White
     | _ -> ()
 
-let drawScene (s: GameState) (titanYOff: float32) (eyesAlpha: float32) (titanAlpha: float32) =
+// Slightly out-of-phase per-eye flicker so they don't blink in lockstep.
+let titanEyeAlphas (t: float) =
+    let f phase = 0.92f + 0.075f * float32 (sin (2.0 * Math.PI * (t + phase) / 0.8))
+    f 0.0, f 0.15
+
+let mechVisorAlpha (t: float) =
+    0.85f + 0.15f * float32 (sin (2.0 * Math.PI * t / 1.2))
+
+let drawScene (s: GameState) (titanYOff: float32) (titanAlpha: float32)
+              (leftEye: float32) (rightEye: float32)
+              (visorAlpha: float32) (visorWhite: float32) =
     drawSky ()
     drawHorizonGlow 1.0f
     let e = s.Effects
     drawCity (int (round e.ShakeMx)) (int (round e.ShakeMy))
-    drawForeground e titanYOff eyesAlpha titanAlpha
+    drawForeground e titanYOff titanAlpha leftEye rightEye visorAlpha visorWhite
+    let active = s.Attack |> Option.map Attacks.displayedLane
+    let windowOpen =
+        match s.Attack with
+        | Some a -> a.Elapsed >= Attacks.stepWindup a - Config.parryWindowBefore
+        | None -> false
+    drawLaneBands 1.0f active windowOpen
+    drawLaneGuides 1.0f
+    match s.MissLane with
+    | Some ml when s.MissLaneTime > 0.0f ->
+        drawMissLaneFlash ml (s.MissLaneTime / Config.missShakeDuration)
+    | _ -> ()
     match s.Attack with
     | Some a -> drawTelegraph a
     | None -> ()
@@ -222,18 +322,38 @@ let private drawHpBar hp =
     Raylib.DrawRectangle(x, y, w, h, darkGrey)
     let filled = int (float32 w * float32 (max 0 hp) / 100.0f)
     Raylib.DrawRectangle(x, y, filled, h, Color.Red)
-    Raylib.DrawText(sprintf "TITAN HP: %d / 100" (max 0 hp), x, y + h + 4, 20, Color.White)
+    // Label sits below the bar with a clear gap, font 20 fits the available
+    // 30 px between the bar bottom (y=60) and the next visible elements.
+    Raylib.DrawText(sprintf "TITAN HP: %d / 100" (max 0 hp), x, y + h + 8, 20, Color.White)
 
-let private drawResonance res =
+let private drawResonance res (parryFx: float32) =
     let x, y = Config.resonanceBarX1, Config.resonanceBarY1
     let w = Config.resonanceBarX2 - Config.resonanceBarX1
     let h = Config.resonanceBarY2 - Config.resonanceBarY1
     let gap = 2
     let segW = (w - gap * (Config.resonanceMax - 1)) / Config.resonanceMax
+    // The most recently filled segment animates from 0 to full width over 150 ms.
+    let growP = max 0.0f (min 1.0f (parryFx / Config.parryFlashDuration))
     for i in 0 .. Config.resonanceMax - 1 do
-        let c = if i < res then Color.Yellow else darkGrey
-        Raylib.DrawRectangle(x + i * (segW + gap), y, segW, h, c)
+        let sx = x + i * (segW + gap)
+        Raylib.DrawRectangle(sx, y, segW, h, darkGrey)
+        if i < res then
+            let isNewest = i = res - 1 && parryFx < Config.parryFlashDuration
+            let fillW =
+                if isNewest then max 1 (int (float32 segW * growP))
+                else segW
+            Raylib.DrawRectangle(sx, y, fillW, h, Color.Yellow)
     Raylib.DrawText("RESONANCE", x + 50, y - 24, 20, Color.White)
+
+let private keyReminderText = "[J] HIGH    [K] MID    [L] LOW    [SPACE] STRIKE    [P] PAUSE"
+
+let private drawKeyReminder () =
+    // Bottom-right so it doesn't crowd the city-block icons.
+    let s = keyReminderText
+    let size = 14
+    let tw = Raylib.MeasureText(s, size)
+    Raylib.DrawText(s, Config.windowWidth - tw - 40, 705, size,
+                    Raylib.Fade(dimGrey, 0.6f))
 
 let private drawCityBlocks blocks =
     Config.cityBlockPositions
@@ -276,15 +396,19 @@ let private drawBannerSweep (remaining: float32) =
         Raylib.DrawRectangle(0, bandY, fullW, bandH, red)
 
 let drawHud (s: GameState) =
-    drawLaneGuides 1.0f
-    drawLaneLabels 1.0f 0.0f
+    let active = s.Attack |> Option.map Attacks.displayedLane
+    drawLaneLabels 1.0f active
     drawHpBar s.Hp
-    drawResonance s.Resonance
+    drawResonance s.Resonance s.ParryFx
     drawCityBlocks s.CityBlocks
     drawPhase s.Phase
+    drawKeyReminder ()
     if s.MessageTime > 0.0f then
         if isBanner s.MessageText then drawBannerSweep s.MessageTime
         drawMessage s.MessageText
+
+let promptBlinkAlpha (t: float) =
+    0.8f + 0.2f * float32 (sin (2.0 * Math.PI * t / 1.5))
 
 let drawHudOutline () =
     Raylib.DrawRectangleLines(Config.hpBarX1, Config.hpBarY1,

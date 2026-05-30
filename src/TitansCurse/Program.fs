@@ -28,17 +28,21 @@ let private parrySuccess (a: ActiveAttack) (s: GameState) =
         Resonance = min Config.resonanceMax (s.Resonance + 1)
         MessageText = "PARRY!"
         MessageTime = Config.parryMessageDuration
-        Effects = eff }
+        Effects = eff
+        ParryFx = 0.0f }
     |> resolveStep a
 
 let private registerMiss (a: ActiveAttack) (s: GameState) =
     let blocks = s.CityBlocks - 1
+    let correct = Attacks.parryLane a
     let resolved =
         { s with
             CityBlocks = blocks
             MessageText = "HIT!"
             MessageTime = Config.missMessageDuration
-            Effects = Effects.triggerShake s.Effects Config.missShakeAmplitude Config.missShakeDuration }
+            Effects = Effects.triggerShake s.Effects Config.missShakeAmplitude Config.missShakeDuration
+            MissLane = Some correct
+            MissLaneTime = Config.missShakeDuration }
         |> resolveStep a
     if blocks <= 0 then { resolved with Mode = Defeat } else resolved
 
@@ -81,10 +85,16 @@ let private updatePlaying dt (s0: GameState) =
     // its hitstop are both 1500 ms and meant to run together, so freezing the
     // message under hitstop would make it linger for double its stated duration.
     let s2 =
-        if s1.MessageTime > 0.0f then
-            let mt = s1.MessageTime - dt
-            { s1 with MessageTime = max 0.0f mt; MessageText = (if mt <= 0.0f then "" else s1.MessageText) }
-        else s1
+        let mtRem = if s1.MessageTime > 0.0f then max 0.0f (s1.MessageTime - dt) else 0.0f
+        let msgText = if mtRem <= 0.0f then "" else s1.MessageText
+        let mlRem = if s1.MissLaneTime > 0.0f then max 0.0f (s1.MissLaneTime - dt) else 0.0f
+        let mlLane = if mlRem <= 0.0f then None else s1.MissLane
+        { s1 with
+            MessageTime = mtRem
+            MessageText = msgText
+            MissLaneTime = mlRem
+            MissLane = mlLane
+            ParryFx = s1.ParryFx + dt }
 
     let s3 =
         if hitstopJustEnded && s2.AfterCounter then
@@ -134,11 +144,17 @@ let private updatePlaying dt (s0: GameState) =
         else afterAttack
 
 let private drawSceneWithAmbience (s: GameState) (titanAlpha: float32) (titanYOff: float32) (eyesOverride: float32 option) =
-    let eyes = defaultArg eyesOverride (Render.idleEyeAlpha s.Clock)
-    Render.drawScene s titanYOff eyes titanAlpha
+    let lEye, rEye = Render.titanEyeAlphas s.Clock
+    let lEye', rEye' =
+        match eyesOverride with
+        | Some v -> v, v
+        | None -> lEye, rEye
+    let visor = Render.mechVisorAlpha s.Clock
+    // Brief white visor pop right after a parry succeeds (≤120 ms).
+    let visorWhite =
+        if s.ParryFx < 120.0f then max 0.0f (1.0f - s.ParryFx / 120.0f) else 0.0f
+    Render.drawScene s titanYOff titanAlpha lEye' rEye' visor visorWhite
 
-// Soft pulsing dot at the Titan's hand when an attack is imminent — appears
-// once the cooldown is below ~500 ms and no telegraph is active.
 let private attackHintAlpha (s: GameState) =
     if s.Attack.IsSome || s.PendingAttack.IsSome then 0.0f
     elif s.Cooldown <= 0.0f || s.Cooldown > 500.0f then 0.0f
@@ -147,9 +163,62 @@ let private attackHintAlpha (s: GameState) =
         let pulse = 0.5 + 0.5 * sin (s.Clock * 6.0) |> float32
         p * (0.4f + 0.6f * pulse)
 
+// Short subtitle under the phase-transition banner, fades in over the first
+// 400 ms and out over the last 400 ms of the 1500 ms banner duration.
+let private drawBannerSubtitle (s: GameState) =
+    if s.MessageTime > 0.0f then
+        let total = Config.phaseTransitionMessageDuration
+        let elapsed = total - s.MessageTime
+        let fadeIn = min 1.0f (elapsed / 400.0f)
+        let fadeOut = min 1.0f (s.MessageTime / 400.0f)
+        let a = fadeIn * fadeOut
+        let line =
+            if s.MessageText.StartsWith("PHASE 2") then
+                Some "I held your sky for a thousand years. Now feel its weight."
+            elif s.MessageText.StartsWith("PHASE 3") then
+                Some "Olympus is dust. Your city is next."
+            else None
+        match line with
+        | Some text ->
+            Render.centeredText text 140 20 (Raylib.Fade(Color(200uy, 80uy, 70uy, 255uy), a))
+        | None -> ()
+
+// "HOLD THE LINE." centered, fades in first 200 ms, fades out last 200 ms of
+// the 1000 ms Counter hitstop.
+let private drawCounterLine (counterRemaining: float32) =
+    if counterRemaining > 0.0f then
+        let elapsed = Config.counterDuration - counterRemaining
+        let fadeIn = min 1.0f (elapsed / 200.0f)
+        let fadeOut = min 1.0f (counterRemaining / 200.0f)
+        let a = fadeIn * fadeOut
+        Render.centeredText "HOLD THE LINE." 360 28 (Raylib.Fade(Color.White, a))
+
+let private drawEndingLines (lines: string list) (color: Color) (age: float32) =
+    // Begin after 500 ms, fade in over 1200 ms.
+    if age > 500.0f then
+        let a = min 1.0f ((age - 500.0f) / 1200.0f)
+        let fade = Raylib.Fade(color, a)
+        lines
+        |> List.iteri (fun i text ->
+            Render.centeredText text (480 + i * 30) 18 fade)
+
+let private victoryLines =
+    [ "Atlas kneels."
+      "The curse he carried breaks against the city he came to break."
+      "Dawn finds the Sentinel still standing." ]
+
+let private defeatLines =
+    [ "The Sentinel falls."
+      "The sky falls with it."
+      "Olympus is dust, and the city is silent." ]
+
+let private warmGold = Color(220uy, 180uy, 110uy, 255uy)
+let private dimRed   = Color(180uy, 60uy,  60uy,  255uy)
+
 let private draw (s: GameState) =
     Raylib.BeginDrawing()
     Raylib.ClearBackground(Color.Black)
+    let promptAlpha = Render.promptBlinkAlpha s.Clock
     match s.Mode with
     | Intro -> Intro.draw s
     | Playing ->
@@ -158,6 +227,8 @@ let private draw (s: GameState) =
         Render.drawCounterStreaks s.Effects.CounterTime
         Render.drawRedFlash s.Effects.RedAlpha
         Render.drawHud s
+        drawBannerSubtitle s
+        drawCounterLine s.Effects.CounterTime
         Render.drawFlash s.Effects.FlashAlpha
     | Paused ->
         drawSceneWithAmbience s 1.0f 0.0f None
@@ -166,24 +237,29 @@ let private draw (s: GameState) =
         Render.drawFlash s.Effects.FlashAlpha
         Render.drawDim Config.pauseOverlayAlpha
         Render.centeredText "PAUSED -- Press P to Resume" 336 48 Color.White
+        Render.centeredText "Atlas waits." 392 16 (Raylib.Fade(Color(170uy, 170uy, 170uy, 255uy), 0.85f))
     | Victory ->
         let slumpP = min 1.0f (s.VictoryAge / 1500.0f)
         let yOff = slumpP * 40.0f
         let alphaT = 1.0f - slumpP * 0.5f
         let amber = min 1.0f (s.VictoryAge / 1500.0f)
-        drawSceneWithAmbience s alphaT yOff (Some (Render.idleEyeAlpha s.Clock * (1.0f - slumpP)))
+        let lEye, rEye = Render.titanEyeAlphas s.Clock
+        let fading = (lEye + rEye) * 0.5f * (1.0f - slumpP)
+        drawSceneWithAmbience s alphaT yOff (Some fading)
         Render.drawAmberWash amber
         Render.drawHud s
         Render.drawFlash s.Effects.FlashAlpha
         Render.centeredText "VICTORY" 300 96 Color.White
-        Render.centeredText "Press R to Retry, Q to Quit" 420 28 Color.White
+        Render.centeredText "Press R to Retry, Q to Quit" 420 28 (Raylib.Fade(Color.White, promptAlpha))
+        drawEndingLines victoryLines warmGold s.VictoryAge
     | Defeat ->
         drawSceneWithAmbience s 1.0f 0.0f (Some 1.0f)
         Render.drawHud s
         Render.drawDim Config.defeatOverlayAlpha
         Render.drawDefeatStreaks s.Clock
         Render.centeredText "DEFEAT" 300 96 Color.Red
-        Render.centeredText "Press R to Retry, Q to Quit" 420 28 Color.White
+        Render.centeredText "Press R to Retry, Q to Quit" 420 28 (Raylib.Fade(Color.White, promptAlpha))
+        drawEndingLines defeatLines dimRed s.DefeatAge
     Raylib.EndDrawing()
 
 [<EntryPoint>]
@@ -220,6 +296,7 @@ let main _ =
                         VictoryAge = s.VictoryAge + dt }
         | Defeat ->
             if keyHit KeyboardKey.R then s <- initialState rng
+            else s <- { s with DefeatAge = s.DefeatAge + dt }
 
         draw s
 
