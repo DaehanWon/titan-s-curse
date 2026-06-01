@@ -275,21 +275,48 @@ let drawTelegraph (a: ActiveAttack) =
     let inWindow = a.Elapsed >= windowOpens
 
     if inWindow then
-        // parry window open: full bright red, no pulsing
-        drawTriangleAt cy 1.0f Color.Red
+        // parry window open: bright white flash then red
         let sinceOpen = a.Elapsed - windowOpens
+        // quick white-to-red flash over first 60ms
+        if sinceOpen < 60.0f then
+            drawTriangleAt cy 1.0f Color.White
+        else
+            drawTriangleAt cy 1.0f Color.Red
+        // expanding ring cue
         if sinceOpen >= 0.0f && sinceOpen < 120.0f then
             let p = sinceOpen / 120.0f
             let r = 30.0f + p * 56.0f
             let ringAlpha = 1.0f - p
             let cx = Config.telegraphX + Config.telegraphWidth / 2
             Raylib.DrawCircleLines(cx, cy, r, Raylib.Fade(Color.Red, ringAlpha))
+        // "NOW!" text next to triangle
+        let nowAlpha = min 1.0f ((Config.parryWindowBefore + Config.parryWindowAfter - sinceOpen) / 100.0f)
+        if nowAlpha > 0.0f then
+            let tx = Config.telegraphX - 56
+            Raylib.DrawText("NOW!", tx, cy - 10, 22, Raylib.Fade(Color.White, nowAlpha))
     else
-        // 400ms breathing pulse, alpha cycles between ~0.63 and ~0.90
+        // windup phase: dim orange triangle + progress bar + WAIT text
+        let progress = a.Elapsed / windowOpens
         let t = float a.Elapsed * 0.001
         let p = (sin (2.0 * Math.PI * t / 0.4) + 1.0) * 0.5 |> float32
-        let alpha = 0.63f + 0.27f * p
-        drawTriangleAt cy alpha Color.Red
+        let alpha = 0.45f + 0.25f * p
+        let windupColor = Color(255uy, 140uy, 40uy, 255uy)
+        drawTriangleAt cy alpha windupColor
+
+        // progress bar under the triangle showing time until parry window
+        let barX = Config.telegraphX
+        let barY = cy + Config.telegraphHeight / 2 + 6
+        let barW = Config.telegraphWidth
+        let barH = 4
+        Raylib.DrawRectangle(barX, barY, barW, barH, Raylib.Fade(darkGrey, 0.6f))
+        let fillW = int (float32 barW * progress)
+        let fillColor = if progress > 0.75f then Color.Yellow else windupColor
+        Raylib.DrawRectangle(barX, barY, fillW, barH, Raylib.Fade(fillColor, 0.8f))
+
+        // "WAIT..." text — pulses faster as window approaches
+        let waitAlpha = 0.4f + 0.3f * p
+        let tx = Config.telegraphX - 66
+        Raylib.DrawText("WAIT...", tx, cy - 8, 16, Raylib.Fade(dimGrey, waitAlpha))
 
     match a.Id with
     | A6 ->
@@ -374,8 +401,10 @@ let private drawKeyReminder () =
                     Raylib.Fade(dimGrey, 0.6f))
 
 let drawFirstAttackHint () =
-    let text = "An attack is coming -- press [J] [K] or [L] to match the lane"
-    centeredText text 240 20 (Raylib.Fade(Color.White, 0.7f))
+    let line1 = "WAIT for the triangle to flash white, THEN press the matching key!"
+    let line2 = "[J] = HIGH    [K] = MID    [L] = LOW"
+    centeredText line1 230 20 (Raylib.Fade(Color.White, 0.85f))
+    centeredText line2 258 18 (Raylib.Fade(Color.Yellow, 0.7f))
 
 let private drawCityBlocks blocks =
     Config.cityBlockPositions

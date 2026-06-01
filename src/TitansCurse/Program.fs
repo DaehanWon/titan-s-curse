@@ -35,13 +35,14 @@ let private parrySuccess (a: ActiveAttack) (s: GameState) =
         ParryFx = 0.0f }
     |> resolveStep a
 
-let private registerMiss (a: ActiveAttack) (s: GameState) =
+let private registerMiss (a: ActiveAttack) (s: GameState) (isEarly: bool) =
     let blocks = s.CityBlocks - 1
     let correct = Attacks.parryLane a
+    let msg = if isEarly then "TOO EARLY!" else "HIT!"
     let resolved =
         { s with
             CityBlocks = blocks
-            MessageText = "HIT!"
+            MessageText = msg
             MessageTime = Config.missMessageDuration
             Effects = Effects.triggerShake s.Effects Config.missShakeAmplitude Config.missShakeDuration
             MissLane = Some correct
@@ -129,9 +130,11 @@ let private updatePlaying dt (s0: GameState) =
                 match pressedLane with
                 | Some lane ->
                     if inWindow && lane = Attacks.parryLane a then parrySuccess a s3
-                    else registerMiss a s3
+                    else 
+                        let isEarly = a.Elapsed < w - Config.parryWindowBefore
+                        registerMiss a s3 isEarly
                 | None ->
-                    if a.Elapsed > w + Config.parryWindowAfter then registerMiss a s3
+                    if a.Elapsed > w + Config.parryWindowAfter then registerMiss a s3 false
                     else { s3 with Attack = Some a }
             | None ->
                 match s3.PendingAttack with
