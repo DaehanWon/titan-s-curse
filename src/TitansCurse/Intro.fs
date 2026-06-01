@@ -151,7 +151,3 @@ let draw (s: GameState) =
         Render.drawLaneBands 1.0f None false
         Render.drawLaneGuides 1.0f
         Render.drawHud s
-
-    // Draw INTRO banner during the entire intro so the user knows they are in a cutscene
-    let introAlpha = 0.6f + 0.4f * float32 (sin (2.0 * Math.PI * (float t / 1000.0) / 1.0))
-    Render.centeredText "CINEMATIC INTRO - PLEASE WAIT..." 60 28 (Raylib.Fade(Color.Yellow, introAlpha))
