@@ -9,6 +9,9 @@ let keyHit (k: KeyboardKey) : bool = Raylib.IsKeyPressed k
 // Separate from the gameplay RNG so camera-shake sampling never shifts attack picks.
 let private shakeRng = System.Random()
 
+// Set to true after the player's first J/K/L press; the tutorial hint never shows again.
+let mutable private shownFirstAttackHint = false
+
 let private phaseFor hp =
     if hp <= Config.phase3Threshold then 3
     elif hp <= Config.phase2Threshold then 2
@@ -112,6 +115,9 @@ let private updatePlaying dt (s0: GameState) =
             elif keyHit KeyboardKey.K then Some Mid
             elif keyHit KeyboardKey.L then Some Low
             else None
+
+        if pressedLane.IsSome && not shownFirstAttackHint then
+            shownFirstAttackHint <- true
 
         let afterAttack =
             match s3.Attack with
@@ -227,6 +233,8 @@ let private draw (s: GameState) =
         Render.drawCounterStreaks s.Effects.CounterTime
         Render.drawRedFlash s.Effects.RedAlpha
         Render.drawHud s
+        if not shownFirstAttackHint && s.Attack.IsSome then
+            Render.drawFirstAttackHint ()
         drawBannerSubtitle s
         drawCounterLine s.Effects.CounterTime
         Render.drawFlash s.Effects.FlashAlpha

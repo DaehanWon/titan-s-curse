@@ -85,7 +85,7 @@ let draw (s: GameState) =
         let bands = ramp 200.0f 1500.0f into
         Render.drawLaneBands bands None false
         Render.drawLaneGuides bands
-        Render.drawLaneLabels bands None
+        Render.drawLaneLabels bands None false
         Render.drawStagedHudOutline a1 a2 a3 a4
         drawTutorialLines (tutorialAlpha t)
 
@@ -99,7 +99,7 @@ let draw (s: GameState) =
         Render.drawDim (1.0f - envAlpha)
         Render.drawLaneBands 1.0f None false
         Render.drawLaneGuides 1.0f
-        Render.drawLaneLabels 1.0f None
+        Render.drawLaneLabels 1.0f None false
         Render.drawHudOutline ()
         drawTutorialLines (tutorialAlpha t)
 
@@ -119,7 +119,7 @@ let draw (s: GameState) =
         Render.drawForeground rumble yOff 1.0f eyes eyes 0.9f 0.0f
         Render.drawLaneBands 1.0f None false
         Render.drawLaneGuides 1.0f
-        Render.drawLaneLabels 1.0f None
+        Render.drawLaneLabels 1.0f None false
         Render.drawHudOutline ()
         drawTutorialLines (tutorialAlpha t)
         drawRisingLine t
@@ -132,7 +132,7 @@ let draw (s: GameState) =
         Render.drawForeground noEffects 0.0f 1.0f 1.0f 1.0f 0.9f 0.0f
         Render.drawLaneBands 1.0f (Some High) false
         Render.drawLaneGuides 1.0f
-        Render.drawLaneLabels 1.0f (Some High)
+        Render.drawLaneLabels 1.0f (Some High) false
         Render.drawHudOutline ()
         let cycle = float (t - Config.introPhase5End) / 1000.0
         let pulse = 0.5 + 0.5 * sin (2.0 * Math.PI * cycle / 0.6) |> float32
