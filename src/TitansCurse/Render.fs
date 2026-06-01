@@ -403,25 +403,30 @@ let private drawKeyReminder () =
 let drawFirstAttackHint () =
     let line1 = "WAIT for the triangle to flash white, THEN press the matching key!"
     let line2 = "[J] = HIGH    [K] = MID    [L] = LOW"
-    centeredText line1 230 20 (Raylib.Fade(Color.White, 0.85f))
-    centeredText line2 258 18 (Raylib.Fade(Color.Yellow, 0.7f))
+    centeredText line1 220 28 (Raylib.Fade(Color.White, 0.95f))
+    centeredText line2 260 24 (Raylib.Fade(Color.Yellow, 0.8f))
 
 let private drawCityBlocks blocks =
     Config.cityBlockPositions
     |> Array.iteri (fun i (bx, by) ->
-        Raylib.DrawRectangle(bx, by, Config.cityBlockWidth, Config.cityBlockHeight, Color.Black)
+        Raylib.DrawRectangle(bx, by, Config.cityBlockWidth, Config.cityBlockHeight, darkGrey)
         if i >= blocks then
             let x1, y1 = float32 bx, float32 by
             let x2 = float32 (bx + Config.cityBlockWidth)
             let y2 = float32 (by + Config.cityBlockHeight)
-            Raylib.DrawLineEx(Vector2(x1, y1), Vector2(x2, y2), 4f, Color.White)
-            Raylib.DrawLineEx(Vector2(x1, y2), Vector2(x2, y1), 4f, Color.White))
+            Raylib.DrawLineEx(Vector2(x1, y1), Vector2(x2, y2), 4f, Color.Red)
+            Raylib.DrawLineEx(Vector2(x1, y2), Vector2(x2, y1), 4f, Color.Red))
 
 let private drawPhase phase =
     Raylib.DrawText(sprintf "PHASE %d" phase, Config.phaseTextX, Config.phaseTextY, Config.phaseTextSize, Color.White)
 
 let private drawMessage (text: string) =
-    if text <> "" then centeredText text Config.messageLineY Config.messageTextSize Color.White
+    if text <> "" then 
+        let color = 
+            if text = "HIT!" || text = "TOO EARLY!" then Color.Red 
+            elif text = "PARRY!" then Color.Yellow 
+            else Color.White
+        centeredText text Config.messageLineY Config.messageTextSize color
 
 // Returns true if the message is a phase-transition banner.
 let private isBanner (text: string) =
@@ -466,13 +471,19 @@ let promptBlinkAlpha (t: float) =
     0.8f + 0.2f * float32 (sin (2.0 * Math.PI * t / 1.5))
 
 let drawHudOutline () =
-    Raylib.DrawRectangleLines(Config.hpBarX1, Config.hpBarY1,
-                               Config.hpBarX2 - Config.hpBarX1,
-                               Config.hpBarY2 - Config.hpBarY1, darkCyan)
-    Raylib.DrawRectangleLines(Config.resonanceBarX1, Config.resonanceBarY1,
-                               Config.resonanceBarX2 - Config.resonanceBarX1,
-                               Config.resonanceBarY2 - Config.resonanceBarY1, darkCyan)
+    let fill = Raylib.Fade(darkCyan, 0.15f)
+    let hpW = Config.hpBarX2 - Config.hpBarX1
+    let hpH = Config.hpBarY2 - Config.hpBarY1
+    Raylib.DrawRectangle(Config.hpBarX1, Config.hpBarY1, hpW, hpH, fill)
+    Raylib.DrawRectangleLines(Config.hpBarX1, Config.hpBarY1, hpW, hpH, darkCyan)
+
+    let resW = Config.resonanceBarX2 - Config.resonanceBarX1
+    let resH = Config.resonanceBarY2 - Config.resonanceBarY1
+    Raylib.DrawRectangle(Config.resonanceBarX1, Config.resonanceBarY1, resW, resH, fill)
+    Raylib.DrawRectangleLines(Config.resonanceBarX1, Config.resonanceBarY1, resW, resH, darkCyan)
+
     for (bx, by) in Config.cityBlockPositions do
+        Raylib.DrawRectangle(bx, by, Config.cityBlockWidth, Config.cityBlockHeight, fill)
         Raylib.DrawRectangleLines(bx, by, Config.cityBlockWidth, Config.cityBlockHeight, darkCyan)
     Raylib.DrawText("PHASE 1", Config.phaseTextX, Config.phaseTextY, Config.phaseTextSize, darkCyan)
 

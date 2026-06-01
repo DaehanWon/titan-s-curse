@@ -19,8 +19,8 @@ let telegraphYMid = 380
 let telegraphYLow = 560
 
 // Parry window offsets (ms)
-let parryWindowBefore = 200.0f   // opens this many ms before windup end
-let parryWindowAfter  = 100.0f   // closes this many ms after windup end
+let parryWindowBefore = 400.0f   // opens this many ms before windup end
+let parryWindowAfter  = 300.0f   // closes this many ms after windup end
 
 // Resonance
 let resonanceMax = 5

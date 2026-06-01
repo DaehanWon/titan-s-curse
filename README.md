@@ -30,6 +30,8 @@ The window opens at 1280x720. The game begins with a 12-second intro sequence.
 ## Changes from Proposal
 
 - Visual timing hints ("WAIT...", progress bar, bright flash, and "NOW!") were added to the attack telegraphs, and a "TOO EARLY!" feedback message was added for premature key presses. In the original proposal, the telegraph provided no visible indication of when the 300ms parry window actually opened, making the game unplayable for human reaction times. Adding these cues was necessary for the game to be playable and for the requirements to be properly testable.
+- The parry window was expanded from 300ms to 700ms. The original 300ms window combined with the visual latency of the Raylib rendering made the game excessively difficult for most players to successfully parry, preventing them from interacting with the resonance and counter-strike mechanics.
+- The HUD city blocks were changed from black fill to dark grey fill with red crosses to improve visibility against the dark background, as the original black fill made them indistinguishable from the background.
 - The message-display timer now runs on real wall-clock time during hitstops rather than freezing, because freezing caused the phase-transition banner to share its duration with the hitstop in a confusing way. The player-visible behaviour is unchanged.
 
 ## Use of Large Language Models
