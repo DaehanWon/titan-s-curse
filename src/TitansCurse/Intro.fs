@@ -22,9 +22,8 @@ let private rumbleRng = Random(919)
 // Title block above "37 SECONDS TO IMPACT"
 let private drawTitleBlock (alpha: float32) =
     if alpha > 0.0f then
-        let dim = Raylib.Fade(Color(170uy, 170uy, 170uy, 255uy), alpha)
-        Render.centeredText "O L Y M P U S   H A S   F A L L E N" 200 22 dim
-        Render.centeredText "A T L A S   W A L K S   A G A I N"  232 22 dim
+        let dim = Raylib.Fade(Color(255uy, 215uy, 0uy, 255uy), alpha) // Gold color
+        Render.centeredText "T I T A N ' S   C U R S E" 180 60 dim
 
 let private drawTutorialLines (alpha: float32) =
     if alpha > 0.0f then
@@ -86,7 +85,7 @@ let draw (s: GameState) =
         Render.drawLaneBands bands None false
         Render.drawLaneGuides bands
         Render.drawLaneLabels bands None false
-        Render.drawStagedHudOutline a1 a2 a3 a4
+        Render.drawHud s
         drawTutorialLines (tutorialAlpha t)
 
     // Phase 4 (5-7s): sky + city fade in from black
@@ -100,7 +99,7 @@ let draw (s: GameState) =
         Render.drawLaneBands 1.0f None false
         Render.drawLaneGuides 1.0f
         Render.drawLaneLabels 1.0f None false
-        Render.drawHudOutline ()
+        Render.drawHud s
         drawTutorialLines (tutorialAlpha t)
 
     // Phase 5 (7-9.5s): mech + rising Titan with rumble
@@ -120,7 +119,7 @@ let draw (s: GameState) =
         Render.drawLaneBands 1.0f None false
         Render.drawLaneGuides 1.0f
         Render.drawLaneLabels 1.0f None false
-        Render.drawHudOutline ()
+        Render.drawHud s
         drawTutorialLines (tutorialAlpha t)
         drawRisingLine t
 
@@ -133,7 +132,7 @@ let draw (s: GameState) =
         Render.drawLaneBands 1.0f (Some High) false
         Render.drawLaneGuides 1.0f
         Render.drawLaneLabels 1.0f (Some High) false
-        Render.drawHudOutline ()
+        Render.drawHud s
         let cycle = float (t - Config.introPhase5End) / 1000.0
         let pulse = 0.5 + 0.5 * sin (2.0 * Math.PI * cycle / 0.6) |> float32
         let triAlpha = 0.55f + 0.45f * pulse
